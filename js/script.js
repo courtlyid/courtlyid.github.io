@@ -9,6 +9,8 @@ document.addEventListener('DOMContentLoaded', () => {
     initSmoothScroll();
     initActiveNavLinks();
     initHeroParallax();
+    initAmbientParallax();
+    initEcosystemSync();
     initVideoControls();
     initScrollReveal();
     initActionModal();
@@ -161,10 +163,93 @@ function initHeroParallax() {
     window.addEventListener('resize', onScroll, { passive: true });
 }
 
+function initAmbientParallax() {
+    const orbs = document.querySelectorAll('.section-ambient-glow[data-parallax-speed]');
+    if (!orbs.length) return;
+
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (motionQuery.matches) return;
+
+    let ticking = false;
+
+    const updateOrbs = () => {
+        ticking = false;
+        if (motionQuery.matches) {
+            orbs.forEach((orb) => orb.style.removeProperty('--ambient-parallax'));
+            return;
+        }
+
+        const vh = window.innerHeight || document.documentElement.clientHeight;
+        orbs.forEach((orb) => {
+            const parent = orb.parentElement;
+            if (!parent) return;
+            const rect = parent.getBoundingClientRect();
+            if (rect.bottom < -120 || rect.top > vh + 120) return;
+
+            const speed = parseFloat(orb.getAttribute('data-parallax-speed')) || 0.05;
+            const centerOffset = rect.top + rect.height / 2 - vh / 2;
+            const shift = Math.max(-36, Math.min(36, -centerOffset * speed)).toFixed(2);
+            orb.style.setProperty('--ambient-parallax', `${shift}px`);
+        });
+    };
+
+    const onScroll = () => {
+        if (!ticking) {
+            ticking = true;
+            window.requestAnimationFrame(updateOrbs);
+        }
+    };
+
+    updateOrbs();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+}
+
+function initEcosystemSync() {
+    const items = document.querySelectorAll('.beyond-item[data-eco-key]');
+    const nodes = document.querySelectorAll('.eco-node[data-eco-target]');
+    const lines = document.querySelectorAll('.eco-line[data-eco-line]');
+    if (!items.length || !nodes.length) return;
+
+    const setActive = (key) => {
+        items.forEach((el) => el.classList.toggle('is-active', el.dataset.ecoKey === key));
+        nodes.forEach((el) => el.classList.toggle('is-active', el.dataset.ecoTarget === key));
+        lines.forEach((el) => el.classList.toggle('is-active', el.dataset.ecoLine === key));
+    };
+
+    const clearActive = () => setActive('');
+
+    items.forEach((item) => {
+        const key = item.dataset.ecoKey;
+        item.addEventListener('mouseenter', () => setActive(key));
+        item.addEventListener('focus', () => setActive(key));
+        item.addEventListener('mouseleave', clearActive);
+        item.addEventListener('blur', clearActive);
+    });
+
+    nodes.forEach((node) => {
+        const key = node.dataset.ecoTarget;
+        node.addEventListener('mouseenter', () => setActive(key));
+        node.addEventListener('focus', () => setActive(key));
+        node.addEventListener('mouseleave', clearActive);
+        node.addEventListener('blur', clearActive);
+        node.addEventListener('click', () => setActive(key));
+    });
+}
+
 function initActiveNavLinks() {
     const sections = document.querySelectorAll('main section[id]');
     const links = document.querySelectorAll('.nav-link');
     if (!sections.length || !links.length || !('IntersectionObserver' in window)) return;
+
+    const sectionMap = {
+        experience: 'home',
+        'who-is-it-for': 'about',
+        'why-courtly': 'services',
+        'beyond-booking': 'services',
+        'how-it-works': 'services',
+        'business-model': 'partners',
+    };
 
     const setActive = (id) => {
         links.forEach((link) => {
@@ -181,7 +266,7 @@ function initActiveNavLinks() {
 
             if (!visible.length) return;
             const id = visible[0].target.id;
-            const matched = id === 'experience' ? 'home' : id === 'how-it-works' ? 'services' : id;
+            const matched = sectionMap[id] || id;
             setActive(matched);
         },
         {
